@@ -1,6 +1,6 @@
 # GA4 funnel analysis (BigQuery)
 
-Analysis of the public, obfuscated GA4 sample of an e-commerce site: data quality checks, a purchase funnel, traffic sources and a device comparison.
+Analysis of the public, obfuscated GA4 sample of an e-commerce site: data quality checks, a purchase funnel, traffic sources, a device comparison and audiences.
 
 **Status: work in progress.**
 
@@ -19,14 +19,14 @@ Open the BigQuery sandbox and run the files in [`sql/`](sql/) one by one. The st
 
 17 event types. Users who triggered each funnel event at least once during the period:
 
-| Event | Users | Compared with the row above |
+| Event | Users | Ratio to the row above |
 |---|---|---|
 | view_item | 61,252 | |
 | add_to_cart | 12,545 | 20.5% |
 | begin_checkout | 9,715 | 77.4% |
 | purchase | 4,419 | 45.5% |
 
-These are independent counts per event, not a funnel: the query does not check that they are the same users, the same visit or the right order.
+These are independent counts per event, not a funnel: the query does not check that they are the same users, the same visit or the right order. The ratios are therefore not conversion rates: 4,058 of the 9,715 users with `begin_checkout` have no `add_to_cart` event (see section 6).
 
 ## 2. Purchase data quality
 
@@ -78,7 +78,7 @@ Steps: view_item, add_to_cart, begin_checkout, purchase, all in the same session
 
 ### What the definition changes
 
-- **Users vs sessions:** cart to checkout is 77.4% when counting users over three months and 35.7% within one ordered session. The two answer different questions: whether people ever continue, and whether they do it in a single visit.
+- **Users vs sessions:** 5,657 of 12,545 users who added to cart (45.1%) also began checkout at some point in the period, in any order. In the ordered session funnel the share is 35.7%, where a product view is also required first.
 - **Order of steps:** requiring the order lowers checkout sessions from 5,959 to 5,416 (down 543, 9.1%) and purchase sessions from 2,848 to 2,834. The reason has not been investigated.
 
 ## 4. Traffic sources
@@ -124,6 +124,22 @@ Each user gets the device of their first event. The test is on users because ses
 
 There is not enough evidence that the devices differ. This does not prove they are equal; the interval suggests that any difference between mobile and desktop is small. Code: [`analysis/device_test.py`](analysis/device_test.py).
 
+## 6. Audiences
+
+Each user is placed in one group by the furthest step reached during the whole period ([`sql/12_audiences.sql`](sql/12_audiences.sql)).
+
+| Audience | Events | Users | Share | Possible action |
+|---|---|---|---|---|
+| Buyers | purchase | 4,419 | 1.6% | Related products; no ads for items already bought |
+| Abandoned checkout | begin_checkout, no purchase | 5,296 | 2.0% | Reminder to finish the order |
+| Abandoned cart | add_to_cart, no checkout or purchase | 6,888 | 2.5% | Reminder about the items in the cart |
+| Viewed, no cart | view_item, none of the above | 44,732 | 16.6% | Ads with viewed or similar products |
+| Other visitors | none of the four events | 208,819 | 77.3% | Not targeted |
+
+- All 4,419 buyers have at least one `begin_checkout` event.
+- 4,058 of 9,715 users with `begin_checkout` (41.8%) have no `add_to_cart` event. The cause is not known; a cart filled before the dataset period or events that were not recorded are possible explanations.
+- In real use the audiences need a time window (for example the last 7 days), a way to reach the user (an ad platform or a contact) and the user's consent.
+
 ## Limitations and open questions
 
 - The strict funnel only sees sessions that contain every step. It has 2,834 purchase sessions, while there are 4,466 cleaned orders with an ID. The units differ, and the gap has not been analysed yet.
@@ -134,4 +150,4 @@ There is not enough evidence that the devices differ. This does not prove they a
 
 ## Next steps
 
-Audiences such as "began checkout, did not purchase", and a dashboard with recommendations.
+A dashboard with three recommendations.
