@@ -1,6 +1,6 @@
 # GA4 funnel analysis (BigQuery)
 
-Analysis of the public, obfuscated GA4 sample of an e-commerce site: data quality checks and a purchase funnel.
+Analysis of the public, obfuscated GA4 sample of an e-commerce site: data quality checks, a purchase funnel, traffic sources and a device comparison.
 
 **Status: work in progress.**
 
@@ -13,7 +13,7 @@ Analysis of the public, obfuscated GA4 sample of an e-commerce site: data qualit
 
 ## How to run
 
-Open the BigQuery sandbox and run the files in [`sql/`](sql/) one by one.
+Open the BigQuery sandbox and run the files in [`sql/`](sql/) one by one. The statistical test runs with `python3 analysis/device_test.py`.
 
 ## 1. Events overview
 
@@ -74,19 +74,64 @@ Steps: view_item, add_to_cart, begin_checkout, purchase, all in the same session
 
 - The largest drop is from product view to cart: 80.3% of sessions with a product view stop there.
 - Next is cart to checkout (64.3% stop), then checkout to purchase (47.7% stop).
-- Devices behave similarly. No statistical test has been run yet.
+- Devices behave similarly (see section 5 for a user-level test).
 
 ### What the definition changes
 
 - **Users vs sessions:** cart to checkout is 77.4% when counting users over three months and 35.7% within one ordered session. The two answer different questions: whether people ever continue, and whether they do it in a single visit.
 - **Order of steps:** requiring the order lowers checkout sessions from 5,959 to 5,416 (down 543, 9.1%) and purchase sessions from 2,848 to 2,834. The reason has not been investigated.
 
+## 4. Traffic sources
+
+### Data quality: more than one source per user
+
+`traffic_source` is meant to describe how a user was first acquired, so each user should have one value. In this sample, 42,260 of 270,154 users (15.6%) have more than one source / medium pair. The cause is not known; obfuscation is one possibility. Counting per event therefore puts some users in several rows (333,388 user rows in total).
+
+**Rule:** a user gets the source of their first event in the dataset.
+
+### Buyers by first source
+
+| Source / medium | Users | Buyers | Buyer share, counted per event value | Buyer share, one source per user |
+|---|---|---|---|---|
+| google / organic | 93,041 | 1,428 | 1.19% | **1.53%** |
+| (direct) / (none) | 64,109 | 1,011 | 1.39% | **1.58%** |
+| &lt;Other&gt; / &lt;Other&gt; | 47,100 | 680 | 0.98% | **1.44%** |
+| &lt;Other&gt; / referral | 25,256 | 414 | 1.42% | **1.64%** |
+| Own store domain (`shop.googlemerchandisestore…`) / referral | 14,763 | 330 | 2.18% | **2.24%** |
+| (data deleted) / (data deleted) | 2,848 | 206 | 3.79% | **7.23%** |
+| google / cpc | 14,282 | 218 | 0.98% | **1.53%** |
+| &lt;Other&gt; / organic | 8,701 | 129 | 0.96% | **1.48%** |
+
+Rows with fewer than 100 users are left out. The overall buyer share is 1.64%.
+
+- Apart from the store's own domain and deleted values, the large groups are close to each other (1.44% to 1.64%). No statistical test has been run on sources.
+- The attribution rule changes the conclusion: counted per event value, `google / cpc` looked weaker than `google / organic` (0.98% vs 1.19%); with one source per user both are 1.53%.
+- The store's own domain appears as a referral, which looks like a self-referral tracking problem. **Recommendation:** check the setup and exclude the own domain from referrals.
+- `(data deleted)` has a high share, but it cannot be interpreted.
+
+## 5. Do devices differ?
+
+Each user gets the device of their first event. The test is on users because sessions of the same user are not independent. It compares the share of users who ever purchased, not the session funnel in section 3.
+
+| Device | Users | Buyers | Buyer share |
+|---|---|---|---|
+| desktop | 156,905 | 2,518 | 1.60% |
+| mobile | 107,175 | 1,802 | 1.68% |
+| tablet | 6,074 | 99 | 1.63% |
+
+- Mobile vs desktop, two-proportion z-test: difference 0.08 percentage points, p = 0.13, 95% confidence interval from -0.02 to 0.18 points.
+- All three devices, chi-square test: p = 0.31.
+
+There is not enough evidence that the devices differ. This does not prove they are equal; the interval suggests that any difference between mobile and desktop is small. Code: [`analysis/device_test.py`](analysis/device_test.py).
+
 ## Limitations and open questions
 
 - The strict funnel only sees sessions that contain every step. It has 2,834 purchase sessions, while there are 4,466 cleaned orders with an ID. The units differ, and the gap has not been analysed yet.
+- In the first-source rule, events with the same timestamp are ordered alphabetically, which is arbitrary; how often this decides the source has not been checked.
+- The first event in the dataset is not necessarily the user's first ever visit.
 - `first_visit` has 148 more events than users.
 - At least 2,676 users have a `page_view` but no `session_start`.
 
 ## Next steps
 
-Traffic sources, a statistical test of device differences (with effect size), audiences such as "began checkout, did not purchase", and a dashboard with recommendations.
+Audiences such as "began checkout, did not purchase", and a dashboard with recommendations.
