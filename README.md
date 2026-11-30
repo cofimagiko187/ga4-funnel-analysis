@@ -2,7 +2,15 @@
 
 Analysis of the public, obfuscated GA4 sample of an e-commerce site: data quality checks, a purchase funnel, traffic sources, a device comparison and audiences.
 
-**Status: work in progress.**
+**Dashboard:** [Data Studio report](https://datastudio.google.com/reporting/fa88c773-7900-4507-a168-03cc2a9f3f59)
+
+## Recommendations
+
+1. **Product pages:** 80% of sessions with a product view stop before adding to cart. Review price, shipping information and the add-to-cart button, and A/B test the changes.
+2. **Start with abandoned checkout:** 5,296 users began checkout and did not buy. Send them a reminder and compare with a holdout group to measure the effect.
+3. **Fix tracking:** 15.9% of purchase events have no transaction ID and some are repeated; 41.8% of checkout users have no `add_to_cart` event; the store's own domain appears as a referral.
+
+The causes behind these findings have not been established; the recommendations say what to check and test.
 
 ## Data
 
@@ -13,7 +21,7 @@ Analysis of the public, obfuscated GA4 sample of an e-commerce site: data qualit
 
 ## How to run
 
-Open the BigQuery sandbox and run the files in [`sql/`](sql/) one by one. The statistical test runs with `python3 analysis/device_test.py`.
+Open the BigQuery sandbox and run the files in [`sql/`](sql/) one by one. The statistical test runs with `python3 analysis/device_test.py`. The dashboard uses query results saved to Google Sheets: `12_audiences.sql`, `13_funnel_long.sql`, and `10_first_source.sql` limited to groups of at least 100 users (`HAVING COUNT(*) >= 100`).
 
 ## 1. Events overview
 
@@ -147,7 +155,3 @@ Each user is placed in one group by the furthest step reached during the whole p
 - The first event in the dataset is not necessarily the user's first ever visit.
 - `first_visit` has 148 more events than users.
 - At least 2,676 users have a `page_view` but no `session_start`.
-
-## Next steps
-
-A dashboard with three recommendations.
